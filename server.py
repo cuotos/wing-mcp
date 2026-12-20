@@ -12,7 +12,7 @@ import threading
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
-DESK_IP = os.environ.get("WING_IP", "192.168.1.62")
+DESK_IP = os.environ.get("WING_IP", "192.168.1.1")
 DESK_PORT = int(os.environ.get("WING_OSC_PORT", "2223"))
 MAX_DB = float(os.environ.get("WING_MAX_DB", "0"))  # safety ceiling for set_fader
 TIMEOUT = 1.0
@@ -25,6 +25,7 @@ _lock = threading.Lock()
 
 
 # --- minimal OSC -----------------------------------------------------------
+
 
 def _pad(b: bytes) -> bytes:
     return b + b"\0" * (4 - len(b) % 4)
@@ -60,10 +61,10 @@ def _decode(buf: bytes) -> tuple[str, list]:
             s, pos = _read_str(buf, pos)
             args.append(s)
         elif t == "f":
-            args.append(struct.unpack(">f", buf[pos:pos + 4])[0])
+            args.append(struct.unpack(">f", buf[pos : pos + 4])[0])
             pos += 4
         elif t == "i":
-            args.append(struct.unpack(">i", buf[pos:pos + 4])[0])
+            args.append(struct.unpack(">i", buf[pos : pos + 4])[0])
             pos += 4
     return address, args
 
@@ -96,6 +97,7 @@ def _set(address: str, value) -> list:
 
 # --- helpers ---------------------------------------------------------------
 
+
 def _path(strip: str, n: int) -> str:
     strip = strip.lower()
     if strip not in STRIPS:
@@ -122,6 +124,7 @@ def _state(base: str) -> dict:
 
 
 # --- tools -----------------------------------------------------------------
+
 
 @mcp.tool()
 def get_strip(strip: str, number: int) -> dict:
@@ -172,11 +175,14 @@ def set_name(strip: str, number: int, name: str) -> dict:
     base = _path(strip, number)
     result = {"name": _set(f"{base}/name", name)[0]}
     if base.startswith("/ch/") and _get(f"{base}/clink")[0] == "1":
-        result["warning"] = "Channel is linked to its source, so the desk shows the source name."
+        result["warning"] = (
+            "Channel is linked to its source, so the desk shows the source name."
+        )
     return result
 
 
 # --- extended tools --------------------------------------------------------
+
 
 def _level(db: float | None) -> str:
     """Validate a dB level against the safety ceiling and format it for the desk."""
@@ -200,8 +206,13 @@ def _apply(base: str, values: dict) -> dict:
 
 
 @mcp.tool()
-def set_send(channel: int, bus: int, level_db: float | None = None,
-             on: bool | None = None, mode: str | None = None) -> dict:
+def set_send(
+    channel: int,
+    bus: int,
+    level_db: float | None = None,
+    on: bool | None = None,
+    mode: str | None = None,
+) -> dict:
     """Set an input channel's send to a bus (1-16).
 
     level_db: send level (capped at the safety ceiling; -144 or lower = -oo).
@@ -212,11 +223,14 @@ def set_send(channel: int, bus: int, level_db: float | None = None,
         raise ToolError("bus must be 1-16")
     if mode is not None and mode.upper() not in ("PRE", "POST"):
         raise ToolError('mode must be "PRE" or "POST"')
-    return _apply(base, {
-        "lvl": None if level_db is None else _level(level_db),
-        "on": on,
-        "mode": None if mode is None else mode.upper(),
-    })
+    return _apply(
+        base,
+        {
+            "lvl": None if level_db is None else _level(level_db),
+            "on": on,
+            "mode": None if mode is None else mode.upper(),
+        },
+    )
 
 
 @mcp.tool()
@@ -239,16 +253,23 @@ def set_pan(strip: str, number: int, pan: float) -> dict:
 
 
 @mcp.tool()
-def set_hpf(strip: str, number: int, freq_hz: float | None = None,
-            on: bool | None = None) -> dict:
+def set_hpf(
+    strip: str, number: int, freq_hz: float | None = None, on: bool | None = None
+) -> dict:
     """Set a strip's high-pass (low-cut) filter frequency and/or switch it on/off."""
     return _apply(_path(strip, number), {"flt/lcf": freq_hz, "flt/lc": on})
 
 
 @mcp.tool()
-def set_eq(strip: str, number: int, band: str, freq_hz: float | None = None,
-           gain_db: float | None = None, q: float | None = None,
-           eq_on: bool | None = None) -> dict:
+def set_eq(
+    strip: str,
+    number: int,
+    band: str,
+    freq_hz: float | None = None,
+    gain_db: float | None = None,
+    q: float | None = None,
+    eq_on: bool | None = None,
+) -> dict:
     """Set one EQ band. band: "low" (shelf), "1"-"4" (peaks) or "high" (shelf).
 
     Shelves ignore q. eq_on switches the whole EQ on/off.
@@ -263,23 +284,42 @@ def set_eq(strip: str, number: int, band: str, freq_hz: float | None = None,
 
 
 @mcp.tool()
-def set_gate(channel: int, on: bool | None = None, threshold_db: float | None = None,
-             range_db: float | None = None) -> dict:
+def set_gate(
+    channel: int,
+    on: bool | None = None,
+    threshold_db: float | None = None,
+    range_db: float | None = None,
+) -> dict:
     """Set an input channel's gate: on/off, threshold (dB) and range (dB)."""
-    return _apply(_path("ch", channel),
-                  {"gate/thr": threshold_db, "gate/range": range_db, "gate/on": on})
+    return _apply(
+        _path("ch", channel),
+        {"gate/thr": threshold_db, "gate/range": range_db, "gate/on": on},
+    )
 
 
 @mcp.tool()
-def set_comp(strip: str, number: int, on: bool | None = None,
-             threshold_db: float | None = None, ratio: float | None = None,
-             attack_ms: float | None = None, release_ms: float | None = None,
-             makeup_db: float | None = None) -> dict:
+def set_comp(
+    strip: str,
+    number: int,
+    on: bool | None = None,
+    threshold_db: float | None = None,
+    ratio: float | None = None,
+    attack_ms: float | None = None,
+    release_ms: float | None = None,
+    makeup_db: float | None = None,
+) -> dict:
     """Set a strip's compressor: on/off, threshold, ratio, attack, release, make-up gain."""
-    return _apply(_path(strip, number), {
-        "dyn/thr": threshold_db, "dyn/ratio": ratio, "dyn/att": attack_ms,
-        "dyn/rel": release_ms, "dyn/gain": makeup_db, "dyn/on": on,
-    })
+    return _apply(
+        _path(strip, number),
+        {
+            "dyn/thr": threshold_db,
+            "dyn/ratio": ratio,
+            "dyn/att": attack_ms,
+            "dyn/rel": release_ms,
+            "dyn/gain": makeup_db,
+            "dyn/on": on,
+        },
+    )
 
 
 @mcp.tool()
@@ -290,16 +330,23 @@ def set_fx(slot: int, model: str | None = None, mix_pct: float | None = None) ->
     """
     if not 1 <= slot <= 16:
         raise ToolError("slot must be 1-16")
-    result = _apply(f"/fx/{slot}", {"mdl": None if model is None else model.upper(),
-                                    "fxmix": mix_pct})
+    result = _apply(
+        f"/fx/{slot}",
+        {"mdl": None if model is None else model.upper(), "fxmix": mix_pct},
+    )
     if model is not None and result["mdl"] != model.upper():
         result["warning"] = f"Desk did not accept model {model!r}"
     return result
 
 
 @mcp.tool()
-def set_insert(strip: str, number: int, position: str, fx_slot: int | None = None,
-               on: bool | None = None) -> dict:
+def set_insert(
+    strip: str,
+    number: int,
+    position: str,
+    fx_slot: int | None = None,
+    on: bool | None = None,
+) -> dict:
     """Put an FX slot on a strip's insert. position: "pre" or "post".
 
     fx_slot: 1-16, or 0 to clear the insert.
@@ -320,13 +367,49 @@ def set_main(strip: str, number: int, on: bool, main: int = 1) -> dict:
 
 # --- surface: custom layers and user buttons --------------------------------
 
-LAYER_TYPES = {"ch": "CH", "aux": "AUX", "bus": "BUS", "main": "MAIN",
-               "mtx": "MTX", "dca": "DCA"}
-BUTTON_MODES = ("OFF", "MUTE", "SOLO", "INS1", "INS2", "MGRP", "DCAMUTE", "SOF",
-                "SPILL", "FXPAR", "DAWBTN", "DAWENC", "CHPAGE", "PAGE", "FDRPAGE",
-                "VIEWPAGE", "OTHER", "GPIO", "FSTART", "SHOWCTL", "SCENES",
-                "MIDICCT", "MIDICCP", "MIDINT", "MIDINP", "MIDIPGM", "USBPR",
-                "SDRECA", "SESSIONA", "MARKERA", "SDRECB", "SESSIONB", "MARKERB")
+LAYER_TYPES = {
+    "ch": "CH",
+    "aux": "AUX",
+    "bus": "BUS",
+    "main": "MAIN",
+    "mtx": "MTX",
+    "dca": "DCA",
+}
+BUTTON_MODES = (
+    "OFF",
+    "MUTE",
+    "SOLO",
+    "INS1",
+    "INS2",
+    "MGRP",
+    "DCAMUTE",
+    "SOF",
+    "SPILL",
+    "FXPAR",
+    "DAWBTN",
+    "DAWENC",
+    "CHPAGE",
+    "PAGE",
+    "FDRPAGE",
+    "VIEWPAGE",
+    "OTHER",
+    "GPIO",
+    "FSTART",
+    "SHOWCTL",
+    "SCENES",
+    "MIDICCT",
+    "MIDICCP",
+    "MIDINT",
+    "MIDINP",
+    "MIDIPGM",
+    "USBPR",
+    "SDRECA",
+    "SESSIONA",
+    "MARKERA",
+    "SDRECB",
+    "SESSIONB",
+    "MARKERB",
+)
 
 
 def _layer_base(section: str, layer: int) -> str:
@@ -351,13 +434,20 @@ def get_layer(section: str, layer: int) -> dict:
     Slots read like "ch3", "bus11", "dca1" or "off".
     """
     base = _layer_base(section, layer)
-    return {"name": _get(f"{base}/name")[0],
-            "slots": {n: _slot_value(f"{base}/{n}") for n in range(1, 25)}}
+    return {
+        "name": _get(f"{base}/name")[0],
+        "slots": {n: _slot_value(f"{base}/{n}") for n in range(1, 25)},
+    }
 
 
 @mcp.tool()
-def set_layer(section: str, layer: int, strips: list[str] | None = None,
-              name: str | None = None, clear_rest: bool = False) -> dict:
+def set_layer(
+    section: str,
+    layer: int,
+    strips: list[str] | None = None,
+    name: str | None = None,
+    clear_rest: bool = False,
+) -> dict:
     """Set which strips appear on a fader layer, in order from slot 1.
 
     strips: e.g. ["ch1", "ch2", "bus11", "dca1", "off"]; "off" leaves a slot empty.
@@ -381,7 +471,7 @@ def set_layer(section: str, layer: int, strips: list[str] | None = None,
             _set(f"{slot}/i", 0)  # the surface still shows the old strip otherwise
         else:
             kind = strip.rstrip("0123456789")
-            num = strip[len(kind):]
+            num = strip[len(kind) :]
             if kind not in LAYER_TYPES or not num:
                 raise ToolError(f'bad strip "{strip}": use e.g. ch1, bus3, dca2 or off')
             _path(kind, int(num))  # range check
@@ -402,9 +492,14 @@ def _button_base(page: int, button: int, position: str) -> str:
 
 
 @mcp.tool()
-def set_user_button(page: int, button: int, mode: str, position: str = "bu",
-                    name: str | None = None,
-                    params: dict[str, str] | None = None) -> dict:
+def set_user_button(
+    page: int,
+    button: int,
+    mode: str,
+    position: str = "bu",
+    name: str | None = None,
+    params: dict[str, str] | None = None,
+) -> dict:
     """Assign a custom-control button on a user page.
 
     page: 1-16, button: 1-4, position: "bu" (upper) or "bd" (lower).
@@ -427,16 +522,18 @@ def set_user_button(page: int, button: int, mode: str, position: str = "bu",
 
 
 @mcp.tool()
-def set_tap_button(page: int, button: int, fx_slot: int, position: str = "bu",
-                   name: str = "TAP") -> dict:
+def set_tap_button(
+    page: int, button: int, fx_slot: int, position: str = "bu", name: str = "TAP"
+) -> dict:
     """Make a user-page button a tap tempo for a delay in FX slot 1-16.
 
     Points the button at the effect's first parameter (its time).
     """
     if not 1 <= fx_slot <= 16:
         raise ToolError("fx_slot must be 1-16")
-    return set_user_button(page, button, "FXPAR", position, name,
-                           {"fx": f"FX{fx_slot}", "par": "1"})
+    return set_user_button(
+        page, button, "FXPAR", position, name, {"fx": f"FX{fx_slot}", "par": "1"}
+    )
 
 
 @mcp.tool()
